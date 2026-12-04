@@ -51,3 +51,101 @@ def parse_json(data):
 ######################################################################
 # INSERT CODE HERE
 ######################################################################
+
+@app.route("/health", methods=["GET"])
+def health():
+    return {"status": "OK"}, 200
+
+
+@app.route("/count", methods=["GET"])
+def count():
+    count = db.songs.count_documents({})
+    return {"count": count}, 200
+
+
+@app.route("/song", methods=["GET"])
+def songs():
+
+    songs = list(db.songs.find({}))
+
+    return parse_json({
+        "songs": songs
+    }), 200
+
+
+@app.route("/song/<int:id>", methods=["GET"])
+def get_song_by_id(id):
+
+    song = db.songs.find_one({"id": id})
+
+    if song is None:
+        return {
+            "message": "song with id not found"
+        }, 404
+
+    return parse_json(song), 200
+
+
+@app.route("/song", methods=["POST"])
+def create_song():
+
+    song = request.get_json()
+
+    existing_song = db.songs.find_one({
+        "id": song["id"]
+    })
+
+    if existing_song:
+        return {
+            "Message": f"song with id {song['id']} already present"
+        }, 302
+
+    result = db.songs.insert_one(song)
+
+    return parse_json({
+        "inserted id": result.inserted_id
+    }), 201
+
+
+@app.route("/song/<int:id>", methods=["PUT"])
+def update_song(id):
+
+    song = request.get_json()
+
+    existing_song = db.songs.find_one({
+        "id": id
+    })
+
+    if existing_song is None:
+        return {
+            "message": "song not found"
+        }, 404
+
+    result = db.songs.update_one(
+        {"id": id},
+        {"$set": song}
+    )
+
+    if result.modified_count == 0:
+        return {
+            "message": "song found, but nothing updated"
+        }, 200
+
+    updated_song = db.songs.find_one({"id": id})
+
+    return parse_json(updated_song), 201
+
+
+@app.route("/song/<int:id>", methods=["DELETE"])
+def delete_song(id):
+
+    result = db.songs.delete_one({
+        "id": id
+    })
+
+    if result.deleted_count == 0:
+        return {
+            "message": "song not found"
+        }, 404
+
+    return "", 204
